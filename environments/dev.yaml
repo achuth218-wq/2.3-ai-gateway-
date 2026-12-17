@@ -1,0 +1,9 @@
+_defaults:
+  kongctl:
+    namespace: dev
+
+ai_gateways:
+  - ref: ai-gateway
+    name: ai-gateway-dev
+    display_name: AI Gateway Dev
+    min_runtime_version: "2.3"
