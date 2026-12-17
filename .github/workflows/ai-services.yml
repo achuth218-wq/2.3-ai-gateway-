@@ -1,0 +1,152 @@
+name: Kong AI Gateway - Models and Providers
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - PROVIDER/**
+      - LLM/**
+      - policies/**
+      - environments/**
+      - .github/workflows/ai-services.yml
+  push:
+    branches: [main]
+    paths:
+      - PROVIDER/**
+      - LLM/**
+      - policies/**
+      - environments/**
+      - .github/workflows/ai-services.yml
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: ai-services-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # ─────────────────────────────────────────
+  # SANDBOX
+  # ─────────────────────────────────────────
+  deploy-sandbox:
+    runs-on: ubuntu-latest
+    environment: sandbox
+    env:
+      KONGCTL_DEFAULT_KONNECT_PAT: ${{ secrets.KONNECT_TOKEN_SANDBOX }}
+      KONGCTL_DEFAULT_KONNECT_REGION: ${{ vars.KONNECT_REGION }}
+      AI_GATEWAY_ID: ${{ vars.AI_GATEWAY_ID_SANDBOX }}
+      OPENAI_AUTH_HEADER: ${{ secrets.OPENAI_AUTH_HEADER_SANDBOX }}
+      ANTHROPIC_AUTH_HEADER: ${{ secrets.ANTHROPIC_AUTH_HEADER_SANDBOX }}
+      AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID_SANDBOX }}
+      AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET_SANDBOX }}
+      AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID_SANDBOX }}
+      AZURE_INSTANCE_NAME: ${{ vars.AZURE_INSTANCE_NAME_SANDBOX }}
+      NO_COLOR: '1'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: kong/setup-kongctl@v1
+        with:
+          kongctl-version: "1.32.0"
+
+      - name: Show diff (PR only)
+        if: github.event_name == 'pull_request'
+        run: |
+          kongctl diff --mode apply \
+            -f environments/sandbox.yaml \
+            -f PROVIDER/openai/environments/sandbox.yaml \
+            -f PROVIDER/anthropic/environments/sandbox.yaml \
+            -f PROVIDER/azure-openai/environments/sandbox.yaml \
+            -f policies/prompt-guard-policy.yaml \
+            -f policies/ai-sanitizer-policy.yaml \
+            -f policies/ai-prompt-compressor-policy.yaml \
+            -f policies/file-log-policy.yaml \
+            -f LLM/assistant/environments/sandbox.yaml \
+            --require-namespace=sandbox -o text | tee diff.txt
+          { echo '## Sandbox diff'; echo '```text'; cat diff.txt; echo '```'; } > comment.md
+          cat comment.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Post diff comment
+        if: github.event_name == 'pull_request'
+        uses: marocchino/sticky-pull-request-comment@v2
+        with:
+          header: sandbox-diff
+          path: comment.md
+
+      - name: Apply gateway
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        run: kongctl apply -f environments/sandbox.yaml --require-namespace=sandbox --auto-approve -o text
+
+      - name: Apply OpenAI provider
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        run: kongctl apply -f PROVIDER/openai/environments/sandbox.yaml --require-namespace=sandbox --auto-approve -o text
+
+      - name: Apply Anthropic provider
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        run: kongctl apply -f PROVIDER/anthropic/environments/sandbox.yaml --require-namespace=sandbox --auto-approve -o text
+
+      - name: Apply Azure OpenAI provider
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        run: kongctl apply -f PROVIDER/azure-openai/environments/sandbox.yaml --require-namespace=sandbox --auto-approve -o text
+
+      - name: Apply prompt-guard policy
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        run: kongctl apply -f policies/prompt-guard-policy.yaml --require-namespace=sandbox --auto-approve -o text
+
+      - name: Apply ai-sanitizer policy
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        run: kongctl apply -f policies/ai-sanitizer-policy.yaml --require-namespace=sandbox --auto-approve -o text
+
+      - name: Apply ai-prompt-compressor policy
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        run: kongctl apply -f policies/ai-prompt-compressor-policy.yaml --require-namespace=sandbox --auto-approve -o text
+
+      - name: Apply file-log policy
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        run: kongctl apply -f policies/file-log-policy.yaml --require-namespace=sandbox --auto-approve -o text
+
+      - name: Apply LLM assistant model
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        run: kongctl apply -f LLM/assistant/environments/sandbox.yaml --require-namespace=sandbox --auto-approve -o text
+
+  # ─────────────────────────────────────────
+  # DEV
+  # ─────────────────────────────────────────
+  deploy-dev:
+    runs-on: ubuntu-latest
+    environment: dev
+    env:
+      KONGCTL_DEFAULT_KONNECT_PAT: ${{ secrets.KONNECT_TOKEN_DEV }}
+      KONGCTL_DEFAULT_KONNECT_REGION: ${{ vars.KONNECT_REGION }}
+      AI_GATEWAY_ID: ${{ vars.AI_GATEWAY_ID_DEV }}
+      OPENAI_AUTH_HEADER: ${{ secrets.OPENAI_AUTH_HEADER_DEV }}
+      ANTHROPIC_AUTH_HEADER: ${{ secrets.ANTHROPIC_AUTH_HEADER_DEV }}
+      AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID_DEV }}
+      AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET_DEV }}
+      AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID_DEV }}
+      AZURE_INSTANCE_NAME: ${{ vars.AZURE_INSTANCE_NAME_DEV }}
+      NO_COLOR: '1'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: kong/setup-kongctl@v1
+        with:
+          kongctl-version: "1.32.0"
+      - name: Apply gateway
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        run: kongctl apply -f environments/dev.yaml --require-namespace=dev --auto-approve -o text
+      - name: Apply OpenAI provider
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        run: kongctl apply -f PROVIDER/openai/environments/dev.yaml --require-namespace=dev --auto-approve -o text
+      - name: Apply Anthropic provider
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        run: kongctl apply -f PROVIDER/anthropic/environments/dev.yaml --require-namespace=dev --auto-approve -o text
+      - name: Apply Azure OpenAI provider
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        run: kongctl apply -f PROVIDER/azure-openai/environments/dev.yaml --require-namespace=dev --auto-approve -o text
+      - name: Apply prompt-guard policy
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        run: kongctl apply -f policies/prompt-guard-policy.yaml --require-namespace=dev --auto-approve -o text
+      - name: Apply ai-sanitizer policy
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        run: kongctl apply -f policies/ai-sanitizer-policy.yaml --require
