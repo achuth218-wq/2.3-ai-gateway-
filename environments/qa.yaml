@@ -1,0 +1,9 @@
+_defaults:
+  kongctl:
+    namespace: qa
+
+ai_gateways:
+  - ref: ai-gateway
+    name: ai-gateway-qa
+    display_name: AI Gateway QA
+    min_runtime_version: "2.3"
