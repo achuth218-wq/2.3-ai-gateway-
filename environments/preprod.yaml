@@ -1,0 +1,9 @@
+_defaults:
+  kongctl:
+    namespace: preprod
+
+ai_gateways:
+  - ref: ai-gateway
+    name: ai-gateway-preprod
+    display_name: AI Gateway PreProd
+    min_runtime_version: "2.3"
